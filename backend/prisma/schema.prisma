@@ -1,0 +1,569 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model academic_year {
+  academic_year_id   Int                  @id @default(autoincrement())
+  label              String               @unique(map: "uq_academic_year_label") @db.VarChar(20)
+  start_date         DateTime?            @db.Date
+  end_date           DateTime?            @db.Date
+  status             academic_year_status @default(current)
+  created_at         DateTime?            @default(now()) @db.Timestamp(0)
+  archived_at        DateTime?            @db.DateTime(0)
+  student_internship student_internship[]
+}
+
+model admin {
+  admin_id             Int      @id @default(autoincrement())
+  full_name            String?  @db.VarChar(200)
+  email                String?  @db.VarChar(100)
+  phone_number         String?  @db.VarChar(15)
+  password             String?  @db.VarChar(100)
+  must_change_password Boolean? @default(true)
+}
+
+model application {
+  application_id Int         @id @default(autoincrement())
+  student_id     String?     @db.VarChar(20)
+  internship_id  Int?
+  applied_date   DateTime?   @db.Date
+  status         String?     @db.VarChar(20)
+  statement      String?     @db.Text
+  cv_file        String?     @db.VarChar(250)
+  academic_doc   String?     @db.VarChar(250)
+  company_name   String?     @db.VarChar(255)
+  student        student?    @relation(fields: [student_id], references: [student_id], onDelete: NoAction, onUpdate: NoAction, map: "application_ibfk_1")
+  internship     internship? @relation(fields: [internship_id], references: [internship_id], onDelete: NoAction, onUpdate: NoAction, map: "application_ibfk_2")
+
+  @@unique([student_id, internship_id], map: "uq_application_student_internship")
+  @@index([internship_id], map: "internship_id")
+}
+
+model application_duplicate_archive {
+  application_id Int       @id @default(autoincrement())
+  student_id     String?   @db.VarChar(20)
+  internship_id  Int?
+  applied_date   DateTime? @db.Date
+  status         String?   @db.VarChar(20)
+  statement      String?   @db.Text
+  cv_file        String?   @db.VarChar(250)
+  academic_doc   String?   @db.VarChar(250)
+  company_name   String?   @db.VarChar(255)
+
+  @@index([internship_id], map: "internship_id")
+  @@index([student_id], map: "student_id")
+}
+
+model company {
+  company_id           Int                    @id @default(autoincrement())
+  company_name         String?                @db.VarChar(200)
+  email                String?                @db.VarChar(100)
+  phone_number         String?                @db.VarChar(15)
+  status               String?                @db.VarChar(15)
+  password             String?                @db.VarChar(100)
+  must_change_password Boolean?               @default(false)
+  location             String?                @db.VarChar(100)
+  profile_pic          String?                @db.VarChar(250)
+  company_type         String?                @db.VarChar(100)
+  industry             String?                @db.VarChar(100)
+  website              String?                @db.VarChar(200)
+  city                 String?                @db.VarChar(100)
+  region               String?                @db.VarChar(100)
+  license_url          String?                @db.VarChar(300)
+  agreed               Boolean?               @default(false)
+  created_at           DateTime?              @default(now()) @db.Timestamp(0)
+  account_status       company_account_status @default(active)
+  deleted_at           DateTime?              @db.DateTime(0)
+  deleted_by           String?                @db.VarChar(100)
+  delete_reason        String?                @db.Text
+  internship           internship[]
+  student_internship   student_internship[]
+}
+
+model company_mentor {
+  company_mentor_id    String                        @id @db.VarChar(20)
+  company_id           Int?
+  full_name            String?                       @db.VarChar(200)
+  email                String?                       @db.VarChar(100)
+  phone_number         String?                       @db.VarChar(15)
+  password             String?                       @db.VarChar(100)
+  must_change_password Boolean?                      @default(true)
+  account_status       company_mentor_account_status @default(active)
+  deleted_at           DateTime?                     @db.DateTime(0)
+  deleted_by           String?                       @db.VarChar(100)
+  delete_reason        String?                       @db.Text
+  mentor_feedback      mentor_feedback[]
+  student_internship   student_internship[]
+
+  @@index([company_id], map: "idx_company_mentor_company_id")
+}
+
+model company_mentor_assignment_history {
+  history_id            Int       @id @default(autoincrement())
+  student_internship_id Int
+  student_id            String    @db.VarChar(20)
+  internship_id         Int?
+  company_id            Int?
+  old_company_mentor_id String?   @db.VarChar(20)
+  new_company_mentor_id String?   @db.VarChar(20)
+  changed_by_company_id Int?
+  action                String    @db.VarChar(30)
+  changed_at            DateTime? @default(now()) @db.Timestamp(0)
+
+  @@index([new_company_mentor_id], map: "idx_company_mentor_history_new")
+  @@index([old_company_mentor_id], map: "idx_company_mentor_history_old")
+  @@index([student_internship_id], map: "idx_company_mentor_history_placement")
+  @@index([student_id], map: "idx_company_mentor_history_student")
+}
+
+model company_rating {
+  rating_id     Int       @id @default(autoincrement())
+  student_id    String    @db.VarChar(20)
+  internship_id Int
+  company_id    Int
+  rating        Int       @db.TinyInt
+  comment       String?   @db.Text
+  created_at    DateTime? @default(now()) @db.Timestamp(0)
+  updated_at    DateTime? @default(now()) @db.Timestamp(0)
+
+  @@unique([student_id, internship_id, company_id], map: "uq_company_rating_student_internship")
+  @@index([company_id], map: "idx_company_rating_company")
+  @@index([student_id], map: "idx_company_rating_student")
+}
+
+model company_rating_action {
+  action_id               Int       @id @default(autoincrement())
+  company_id              Int
+  action                  String    @db.VarChar(30)
+  note                    String?   @db.Text
+  average_rating_snapshot Decimal?  @db.Decimal(3, 2)
+  total_ratings_snapshot  Int?      @default(0)
+  created_by_uil_id       String?   @db.VarChar(20)
+  created_at              DateTime? @default(now()) @db.Timestamp(0)
+
+  @@index([company_id], map: "idx_company_rating_action_company")
+  @@index([created_at], map: "idx_company_rating_action_created_at")
+}
+
+model evaluator {
+  evaluator_id                      String                              @id @db.VarChar(20)
+  faculty_name                      String                              @db.VarChar(255)
+  full_name                         String                              @db.VarChar(255)
+  email                             String                              @unique(map: "uq_evaluator_email") @db.VarChar(255)
+  phone_number                      String?                             @db.VarChar(50)
+  password                          String                              @db.VarChar(255)
+  must_change_password              Boolean?                            @default(true)
+  account_status                    String?                             @default("active") @db.VarChar(20)
+  created_by_faculty_id             String?                             @db.VarChar(20)
+  created_at                        DateTime?                           @default(now()) @db.Timestamp(0)
+  presentation_evaluator_assignment presentation_evaluator_assignment[]
+  presentation_grade                presentation_grade[]
+
+  @@index([faculty_name], map: "idx_evaluator_faculty")
+}
+
+model faculty {
+  faculty_id           String                 @id @db.VarChar(20)
+  faculty_name         String?                @db.VarChar(200)
+  email                String?                @db.VarChar(100)
+  phone_number         String?                @db.VarChar(15)
+  password             String?                @db.VarChar(100)
+  must_change_password Boolean?               @default(true)
+  account_status       faculty_account_status @default(active)
+  deleted_at           DateTime?              @db.DateTime(0)
+  deleted_by           String?                @db.VarChar(100)
+  delete_reason        String?                @db.Text
+}
+
+model faculty_mentor_assignment_history {
+  history_id            Int       @id @default(autoincrement())
+  student_id            String    @db.VarChar(20)
+  old_mentor_id         String?   @db.VarChar(20)
+  new_mentor_id         String?   @db.VarChar(20)
+  changed_by_faculty_id String?   @db.VarChar(20)
+  action                String    @db.VarChar(30)
+  changed_at            DateTime? @default(now()) @db.Timestamp(0)
+
+  @@index([new_mentor_id], map: "idx_faculty_mentor_history_new")
+  @@index([old_mentor_id], map: "idx_faculty_mentor_history_old")
+  @@index([student_id], map: "idx_faculty_mentor_history_student")
+}
+
+model internship {
+  internship_id         Int                     @id @default(autoincrement())
+  title                 String?                 @db.VarChar(200)
+  description           String?                 @db.Text
+  status                String?                 @db.VarChar(15)
+  start_date            DateTime?               @db.Date
+  end_date              DateTime?               @db.Date
+  skills                String?                 @db.Text
+  department            String?                 @db.VarChar(100)
+  location              String?                 @db.VarChar(100)
+  company_id            Int?
+  image                 String?                 @db.VarChar(250)
+  duration              String?                 @db.VarChar(100)
+  application           application[]
+  company               company?                @relation(fields: [company_id], references: [company_id], onDelete: NoAction, onUpdate: NoAction, map: "internship_ibfk_1")
+  internship_evaluation internship_evaluation[]
+  internship_report     internship_report[]
+  mentor_feedback       mentor_feedback[]
+  student_internship    student_internship[]
+
+  @@index([company_id], map: "company_id")
+}
+
+model internship_evaluation {
+  evaluation_id                Int         @id @default(autoincrement())
+  student_id                   String?     @db.VarChar(20)
+  internship_id                Int?
+  company_mentor_id            String?     @db.VarChar(20)
+  assessment_pdf_url           String?     @db.VarChar(255)
+  attendance_pdf_url           String?     @db.VarChar(255)
+  total_mark                   Int?
+  faculty_attendance_mark      Decimal?    @db.Decimal(5, 2)
+  faculty_attendance_graded_by String?     @db.VarChar(20)
+  faculty_attendance_graded_at DateTime?   @db.DateTime(0)
+  submitted_at                 DateTime?   @default(now()) @db.Timestamp(0)
+  student                      student?    @relation(fields: [student_id], references: [student_id], onDelete: NoAction, onUpdate: NoAction, map: "internship_evaluation_ibfk_1")
+  internship                   internship? @relation(fields: [internship_id], references: [internship_id], onDelete: NoAction, onUpdate: NoAction, map: "internship_evaluation_ibfk_2")
+
+  @@unique([student_id, internship_id], map: "uq_evaluation_student_internship")
+  @@index([company_mentor_id], map: "idx_internship_evaluation_company_mentor")
+  @@index([internship_id], map: "internship_id")
+}
+
+model internship_evaluation_duplicate_archive {
+  evaluation_id      Int       @id @default(autoincrement())
+  student_id         String?   @db.VarChar(20)
+  internship_id      Int?
+  company_mentor_id  String?   @db.VarChar(20)
+  assessment_pdf_url String?   @db.VarChar(255)
+  attendance_pdf_url String?   @db.VarChar(255)
+  total_mark         Int?
+  submitted_at       DateTime? @default(now()) @db.Timestamp(0)
+
+  @@index([company_mentor_id], map: "idx_internship_evaluation_company_mentor")
+  @@index([internship_id], map: "internship_id")
+  @@index([student_id], map: "student_id")
+}
+
+model internship_report {
+  report_id               Int                       @id @default(autoincrement())
+  student_id              String?                   @db.VarChar(20)
+  internship_id           Int?
+  report_url              String?                   @db.VarChar(255)
+  status                  internship_report_status? @default(submitted)
+  submission_date         DateTime?                 @db.Date
+  mentor_id               String?                   @db.VarChar(20)
+  mentor_report_mark      Decimal?                  @db.Decimal(5, 2)
+  mentor_report_graded_at DateTime?                 @db.DateTime(0)
+  faculty_submitted_at    DateTime?                 @db.DateTime(0)
+  signed_at               DateTime?                 @db.DateTime(0)
+  mentor_signed_url       String?                   @db.VarChar(250)
+  student                 student?                  @relation(fields: [student_id], references: [student_id], onDelete: NoAction, onUpdate: NoAction, map: "internship_report_ibfk_1")
+  internship              internship?               @relation(fields: [internship_id], references: [internship_id], onDelete: NoAction, onUpdate: NoAction, map: "internship_report_ibfk_2")
+  mentor                  mentor?                   @relation(fields: [mentor_id], references: [mentor_id], onDelete: NoAction, onUpdate: NoAction, map: "internship_report_ibfk_3")
+
+  @@unique([student_id, internship_id], map: "uq_report_student_internship")
+  @@index([internship_id], map: "internship_id")
+  @@index([mentor_id], map: "mentor_id")
+}
+
+model internship_report_duplicate_archive {
+  report_id            Int                                         @id @default(autoincrement())
+  student_id           String?                                     @db.VarChar(20)
+  internship_id        Int?
+  report_url           String?                                     @db.VarChar(255)
+  status               internship_report_duplicate_archive_status? @default(submitted)
+  submission_date      DateTime?                                   @db.Date
+  mentor_id            String?                                     @db.VarChar(20)
+  faculty_submitted_at DateTime?                                   @db.DateTime(0)
+  signed_at            DateTime?                                   @db.DateTime(0)
+  mentor_signed_url    String?                                     @db.VarChar(250)
+
+  @@index([internship_id], map: "internship_id")
+  @@index([mentor_id], map: "mentor_id")
+  @@index([student_id], map: "student_id")
+}
+
+model mentor {
+  mentor_id            String                @id @db.VarChar(20)
+  faculty_id           String?               @db.VarChar(20)
+  faculty_name         String?               @db.VarChar(200)
+  full_name            String?               @db.VarChar(200)
+  email                String?               @db.VarChar(100)
+  phone_number         String?               @db.VarChar(15)
+  password             String?               @db.VarChar(100)
+  must_change_password Boolean?              @default(true)
+  account_status       mentor_account_status @default(active)
+  deleted_at           DateTime?             @db.DateTime(0)
+  deleted_by           String?               @db.VarChar(100)
+  delete_reason        String?               @db.Text
+  internship_report    internship_report[]
+  student              student[]
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model mentor_feedback {
+  feedback_id        Int                            @id @default(autoincrement())
+  student_id         String                         @db.VarChar(20)
+  internship_id      Int
+  company_mentor_id  String?                        @db.VarChar(20)
+  faculty_mentor_id  String?                        @db.VarChar(20)
+  parent_feedback_id Int?
+  feedback_type      mentor_feedback_feedback_type? @default(weekly)
+  feedback_week      Int?
+  week_start_date    DateTime?                      @db.Date
+  week_end_date      DateTime?                      @db.Date
+  rating             Int?
+  strengths          String?                        @db.Text
+  weaknesses         String?                        @db.Text
+  suggestions        String?                        @db.Text
+  overall_comment    String?                        @db.Text
+  attachment_url     String?                        @db.VarChar(500)
+  attachment_name    String?                        @db.VarChar(255)
+  created_at         DateTime?                      @default(now()) @db.Timestamp(0)
+  updated_at         DateTime?                      @default(now()) @db.Timestamp(0)
+  student            student                        @relation(fields: [student_id], references: [student_id], onDelete: NoAction, onUpdate: NoAction, map: "mentor_feedback_ibfk_1")
+  internship         internship                     @relation(fields: [internship_id], references: [internship_id], onDelete: NoAction, onUpdate: NoAction, map: "mentor_feedback_ibfk_2")
+  company_mentor     company_mentor?                @relation(fields: [company_mentor_id], references: [company_mentor_id], onDelete: NoAction, onUpdate: NoAction, map: "mentor_feedback_ibfk_3")
+
+  @@index([company_mentor_id], map: "company_mentor_id")
+  @@index([student_id, internship_id, company_mentor_id, feedback_week], map: "idx_mentor_feedback_week")
+  @@index([internship_id], map: "internship_id")
+  @@index([parent_feedback_id], map: "parent_feedback_id")
+}
+
+model notifications {
+  notification_id Int       @id @default(autoincrement())
+  recipient_role  String    @db.VarChar(50)
+  recipient_id    String    @db.VarChar(50)
+  title           String    @db.VarChar(150)
+  message         String?   @db.Text
+  type            String?   @default("info") @db.VarChar(50)
+  link            String?   @db.VarChar(255)
+  is_read         Boolean?  @default(false)
+  created_at      DateTime? @default(now()) @db.Timestamp(0)
+  read_at         DateTime? @db.DateTime(0)
+
+  @@index([recipient_role, recipient_id, is_read, created_at], map: "idx_notifications_recipient")
+}
+
+model payments {
+  payment_id          Int       @id @default(autoincrement())
+  student_id          String    @unique(map: "uq_payments_student") @db.VarChar(20)
+  bank_name           String    @db.VarChar(100)
+  account_holder_name String    @db.VarChar(150)
+  account_number      String    @db.VarChar(50)
+  submitted_at        DateTime? @default(now()) @db.Timestamp(0)
+  student             student   @relation(fields: [student_id], references: [student_id], onDelete: Cascade, map: "payments_ibfk_1")
+}
+
+model payments_duplicate_archive {
+  payment_id          Int       @id @default(autoincrement())
+  student_id          String    @db.VarChar(20)
+  bank_name           String    @db.VarChar(100)
+  account_holder_name String    @db.VarChar(150)
+  account_number      String    @db.VarChar(50)
+  submitted_at        DateTime? @default(now()) @db.Timestamp(0)
+
+  @@index([student_id], map: "student_id")
+}
+
+model presentation_evaluator_assignment {
+  assignment_id          Int       @id @default(autoincrement())
+  student_id             String    @db.VarChar(20)
+  internship_id          Int
+  faculty_name           String    @db.VarChar(255)
+  evaluator_id           String    @db.VarChar(20)
+  assigned_by_faculty_id String?   @db.VarChar(20)
+  assigned_at            DateTime? @default(now()) @db.Timestamp(0)
+  evaluator              evaluator @relation(fields: [evaluator_id], references: [evaluator_id], onDelete: Cascade, onUpdate: NoAction, map: "fk_presentation_assignment_evaluator")
+
+  @@unique([student_id, internship_id, evaluator_id], map: "uq_presentation_assignment")
+  @@index([evaluator_id], map: "idx_presentation_assignment_evaluator")
+  @@index([student_id, internship_id], map: "idx_presentation_assignment_student")
+}
+
+model presentation_grade {
+  grade_id      Int       @id @default(autoincrement())
+  student_id    String    @db.VarChar(20)
+  internship_id Int
+  evaluator_id  String    @db.VarChar(20)
+  mark          Decimal   @db.Decimal(5, 2)
+  submitted_at  DateTime? @default(now()) @db.Timestamp(0)
+  updated_at    DateTime? @default(now()) @db.Timestamp(0)
+  evaluator     evaluator @relation(fields: [evaluator_id], references: [evaluator_id], onDelete: Cascade, onUpdate: NoAction, map: "fk_presentation_grade_evaluator")
+
+  @@unique([student_id, internship_id, evaluator_id], map: "uq_presentation_grade")
+  @@index([evaluator_id], map: "fk_presentation_grade_evaluator")
+  @@index([student_id, internship_id], map: "idx_presentation_grade_student")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model student {
+  student_id               String                  @id @db.VarChar(20)
+  full_name                String?                 @db.VarChar(200)
+  email                    String?                 @db.VarChar(100)
+  phone_number             String?                 @db.VarChar(15)
+  gender                   String?                 @db.VarChar(20)
+  date_of_birth            DateTime?               @db.Date
+  profile_status           String?                 @db.VarChar(20)
+  skills                   String?                 @db.Text
+  preferred_location       String?                 @db.VarChar(100)
+  department               String?                 @db.VarChar(255)
+  program                  String?                 @db.VarChar(30)
+  academic_year            String?                 @db.VarChar(20)
+  current_semester         String?                 @db.VarChar(20)
+  cgpa                     Decimal?                @db.Decimal(3, 2)
+  expected_graduation_year Int?
+  assigned_mentor          String?                 @db.VarChar(20)
+  password                 String?                 @db.VarChar(100)
+  faculty                  String?                 @db.VarChar(100)
+  must_change_password     Boolean?                @default(true)
+  technical_skills         Json?
+  soft_skills              Json?
+  languages                Json?
+  linkedin                 String?                 @db.VarChar(255)
+  github                   String?                 @db.VarChar(255)
+  portfolio                String?                 @db.VarChar(255)
+  application              application[]
+  internship_evaluation    internship_evaluation[]
+  internship_report        internship_report[]
+  mentor_feedback          mentor_feedback[]
+  payments                 payments?
+  mentor                   mentor?                 @relation(fields: [assigned_mentor], references: [mentor_id], onDelete: NoAction, onUpdate: NoAction, map: "fk_student_mentor")
+  student_internship       student_internship[]
+
+  @@index([assigned_mentor], map: "fk_student_mentor")
+}
+
+model student_internship {
+  id                Int                              @id @default(autoincrement())
+  student_id        String?                          @db.VarChar(20)
+  internship_id     Int?
+  company_id        Int?
+  status            String?                          @default("in progress") @db.VarChar(20)
+  start_date        DateTime?                        @db.Date
+  end_date          DateTime?                        @db.Date
+  performance       String?                          @db.Text
+  evaluation_score  Decimal?                         @db.Decimal(5, 2)
+  company_mentor_id String?                          @db.VarChar(20)
+  academic_year_id  Int?
+  cohort_status     student_internship_cohort_status @default(current)
+  company_mentor    company_mentor?                  @relation(fields: [company_mentor_id], references: [company_mentor_id], onDelete: NoAction, onUpdate: NoAction, map: "fk_student_company_mentors")
+  academic_year     academic_year?                   @relation(fields: [academic_year_id], references: [academic_year_id], onDelete: NoAction, onUpdate: NoAction, map: "fk_student_internship_academic_year")
+  student           student?                         @relation(fields: [student_id], references: [student_id], onDelete: NoAction, onUpdate: NoAction, map: "student_internship_ibfk_1")
+  internship        internship?                      @relation(fields: [internship_id], references: [internship_id], onDelete: NoAction, onUpdate: NoAction, map: "student_internship_ibfk_2")
+  company           company?                         @relation(fields: [company_id], references: [company_id], onDelete: NoAction, onUpdate: NoAction, map: "student_internship_ibfk_3")
+
+  @@unique([student_id, internship_id, academic_year_id], map: "uq_student_internship_academic_year")
+  @@index([company_id], map: "company_id")
+  @@index([company_mentor_id], map: "fk_student_company_mentors")
+  @@index([academic_year_id], map: "idx_student_internship_academic_year")
+  @@index([internship_id], map: "internship_id")
+}
+
+model student_internship_duplicate_archive {
+  id                Int                                                @id @default(autoincrement())
+  student_id        String?                                            @db.VarChar(20)
+  internship_id     Int?
+  company_id        Int?
+  status            String?                                            @default("in progress") @db.VarChar(20)
+  start_date        DateTime?                                          @db.Date
+  end_date          DateTime?                                          @db.Date
+  performance       String?                                            @db.Text
+  evaluation_score  Decimal?                                           @db.Decimal(5, 2)
+  company_mentor_id String?                                            @db.VarChar(20)
+  academic_year_id  Int?
+  cohort_status     student_internship_duplicate_archive_cohort_status @default(current)
+
+  @@index([company_id], map: "company_id")
+  @@index([company_mentor_id], map: "fk_student_company_mentors")
+  @@index([academic_year_id], map: "idx_student_internship_academic_year")
+  @@index([internship_id], map: "internship_id")
+  @@index([student_id], map: "student_id")
+}
+
+model system_logs {
+  log_id     Int       @id @default(autoincrement())
+  action     String?   @db.VarChar(255)
+  user_role  String?   @db.VarChar(50)
+  created_at DateTime? @default(now()) @db.Timestamp(0)
+}
+
+model system_settings {
+  id            Int       @id @default(autoincrement())
+  setting_key   String    @unique(map: "setting_key") @db.VarChar(100)
+  setting_value String    @db.VarChar(255)
+  updated_at    DateTime? @default(now()) @db.Timestamp(0)
+}
+
+model uil {
+  uil_id               Int      @id @default(autoincrement())
+  full_name            String?  @db.VarChar(200)
+  email                String?  @db.VarChar(100)
+  phone_number         String?  @db.VarChar(15)
+  password             String?  @db.VarChar(100)
+  must_change_password Boolean? @default(true)
+}
+
+enum academic_year_status {
+  current
+  archived
+}
+
+enum internship_report_status {
+  submitted
+  signed
+  faculty_submitted
+}
+
+enum internship_report_duplicate_archive_status {
+  submitted
+  signed
+  faculty_submitted
+}
+
+enum faculty_account_status {
+  active
+  inactive
+}
+
+enum mentor_feedback_feedback_type {
+  weekly
+  midterm
+  final
+  faculty
+}
+
+enum company_mentor_account_status {
+  active
+  inactive
+}
+
+enum mentor_account_status {
+  active
+  inactive
+}
+
+enum student_internship_cohort_status {
+  current
+  archived
+}
+
+enum student_internship_duplicate_archive_cohort_status {
+  current
+  archived
+}
+
+enum company_account_status {
+  active
+  inactive
+}
